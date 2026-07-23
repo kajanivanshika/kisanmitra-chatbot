@@ -154,14 +154,35 @@ class Settings(BaseSettings):
     @field_validator("gemini_api_key", mode="before")
     @classmethod
     def _api_key_must_not_be_placeholder(cls, value: str) -> str:
-        """Reject the placeholder value shipped in ``.env.example``."""
-        if str(value).strip() in {"", "your_gemini_api_key_here"}:
+        """Reject placeholder values; accept both legacy and current key formats.
+
+        Google AI Studio issues API keys in two formats:
+
+        - **Legacy format** — starts with ``AIza`` (e.g. ``AIzaSy...``).
+        - **Current format** — starts with ``AQ.`` (e.g. ``AQ.Ab8RN6KT...``).
+
+        Both formats are accepted.  Only empty strings and the known
+        placeholder shipped in ``.env.example`` are rejected.
+
+        Args:
+            value: The raw ``GEMINI_API_KEY`` environment variable value.
+
+        Returns:
+            The validated key string, unchanged.
+
+        Raises:
+            ValueError: If the value is empty or the example placeholder.
+        """
+        stripped = str(value).strip()
+        if not stripped or stripped == "your_gemini_api_key_here":
             raise ValueError(
                 "GEMINI_API_KEY is not set. "
                 "Copy .env.example to .env and add your real API key. "
+                "Google AI Studio issues keys starting with 'AIza' or 'AQ.' — "
+                "both formats are accepted. "
                 "Get a key at https://aistudio.google.com/app/apikey"
             )
-        return value
+        return stripped
 
     @field_validator("app_api_key", mode="before")
     @classmethod
