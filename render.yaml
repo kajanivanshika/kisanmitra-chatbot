@@ -1,0 +1,67 @@
+# render.yaml — Render Deployment Configuration
+#
+# This file defines the KisanMitra Chatbot backend service for Render.
+# See: https://render.com/docs/render-yaml-reference
+#
+# Deploy steps:
+#   1. Push this repo to GitHub.
+#   2. Create a new Web Service on Render.
+#   3. Connect your GitHub repo.
+#   4. Render detects this file and uses it automatically.
+#   5. Set secret environment variables in the Render dashboard:
+#      - GEMINI_API_KEY
+#      - APP_API_KEY
+#      - ALLOWED_ORIGINS (your Flutter web domain if applicable)
+
+services:
+  - type: web
+    name: kisanmitra-chatbot-api
+    runtime: python
+    region: singapore       # Closest to India — change to 'ohio' or 'oregon' if needed
+    plan: free              # Change to 'starter' or 'standard' for production SLA
+
+    # ── Build ──────────────────────────────────────────────────────────────────
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+
+    # ── Start ──────────────────────────────────────────────────────────────────
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+
+    # ── Health check ───────────────────────────────────────────────────────────
+    healthCheckPath: /health
+
+    # ── Environment variables ─────────────────────────────────────────────────
+    # 'sync: false' means the value must be set manually in the Render dashboard.
+    # 'value: ...' means it is committed here (non-secret values only).
+    envVars:
+      # ── Secrets (set in Render dashboard — NEVER commit real values) ─────────
+      - key: GEMINI_API_KEY
+        sync: false          # Required: Google Gemini API key
+
+      - key: APP_API_KEY
+        sync: false          # Required: Application API key (KM_ prefix, ≥20 chars)
+
+      # ── CORS ──────────────────────────────────────────────────────────────────
+      - key: ALLOWED_ORIGINS
+        sync: false          # Set to your Flutter web domain, e.g. https://app.kisanmitra.in
+
+      # ── Non-secret configuration ───────────────────────────────────────────
+      - key: APP_ENV
+        value: production
+
+      - key: APP_DEBUG
+        value: "false"
+
+      - key: LOG_LEVEL
+        value: INFO
+
+      - key: GEMINI_MODEL
+        value: gemini-1.5-flash
+
+      - key: GEMINI_MAX_OUTPUT_TOKENS
+        value: "1024"
+
+      - key: APP_NAME
+        value: KisanMitra AI Farming Assistant
+
+      - key: APP_VERSION
+        value: "4.0.0"
