@@ -1,8 +1,8 @@
 # ── Runtime ──────────────────────────────────────────────────────────────────
 fastapi==0.115.5
 uvicorn[standard]==0.32.1
-pydantic==2.9.2
-pydantic-settings==2.6.1
+pydantic==2.12.5
+pydantic-settings==2.11.0
 
 # ── Google Gemini ─────────────────────────────────────────────────────────────
 # google-generativeai (legacy) has been replaced by google-genai (current SDK).
