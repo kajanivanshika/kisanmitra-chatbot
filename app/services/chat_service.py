@@ -32,8 +32,8 @@ from __future__ import annotations
 import asyncio
 import logging
 
-import google.generativeai as genai
-from google.generativeai.types import GenerateContentResponse
+from google import genai
+from google.genai import types as genai_types
 
 from app.core.config import settings
 from app.core.exceptions import GeminiServiceError
@@ -209,25 +209,32 @@ class ChatService:
     """
 
     def __init__(self) -> None:
-        """Initialise the Gemini SDK and supporting services.
+        """Initialise the Gemini SDK client and supporting services.
+
+        Creates a :class:`google.genai.Client` instance using the API key
+        from settings.  No network call is made during construction — the
+        client is lazy and only contacts the API on the first
+        :meth:`_call_gemini` invocation.
 
         Raises:
-            :class:`~app.core.exceptions.GeminiServiceError`: If the Gemini
-                SDK raises during configuration.
+            :class:`~app.core.exceptions.GeminiServiceError`: If the client
+                cannot be created (e.g. missing or malformed API key).
         """
         try:
             api_key = settings.gemini_api_key.get_secret_value()
-            genai.configure(api_key=api_key)
 
-            self._model: genai.GenerativeModel = genai.GenerativeModel(
-                model_name=settings.gemini_model,
-                system_instruction=SYSTEM_PROMPT,
-                generation_config=genai.types.GenerationConfig(
+            # google-genai SDK: Client-based pattern (replaces genai.configure)
+            self._client: genai.Client = genai.Client(api_key=api_key)
+
+            # Store generation config once; reused on every call.
+            self._gen_config: genai_types.GenerateContentConfig = (
+                genai_types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
                     max_output_tokens=settings.gemini_max_output_tokens,
                     temperature=0.4,   # Factual but natural-sounding
                     top_p=0.9,
                     top_k=40,
-                ),
+                )
             )
             self._guard = AgricultureScopeGuard()
 
@@ -330,11 +337,11 @@ class ChatService:
     # ─── Private helpers ──────────────────────────────────────────────────────
 
     async def _call_gemini(self, prompt: str, cid: str) -> str:
-        """Call the Gemini API and extract the response text.
+        """Call the Gemini API using the new ``google-genai`` SDK and return text.
 
-        The synchronous ``generate_content`` SDK method is executed inside
-        :func:`asyncio.to_thread` so the event loop is never blocked during
-        the network round-trip.
+        The synchronous ``client.models.generate_content`` method is executed
+        inside :func:`asyncio.to_thread` so the async event loop is never
+        blocked during the network round-trip.
 
         Args:
             prompt: The fully assembled prompt string.
@@ -348,8 +355,11 @@ class ChatService:
                 errors, blocked responses, or empty outputs.
         """
         try:
-            response: GenerateContentResponse = await asyncio.to_thread(
-                self._model.generate_content, prompt
+            response = await asyncio.to_thread(
+                self._client.models.generate_content,
+                model=settings.gemini_model,
+                contents=prompt,
+                config=self._gen_config,
             )
         except Exception as exc:
             logger.error(
@@ -362,21 +372,23 @@ class ChatService:
                 detail=str(exc),
             ) from exc
 
-        # ``response.text`` raises ValueError when all candidates are blocked
+        # response.text raises ValueError when all candidates are blocked
         # by Gemini's safety filters.
         try:
             answer: str = response.text
-        except ValueError as exc:
+        except (ValueError, AttributeError) as exc:
+            candidates = getattr(response, "candidates", [])
+            finish_reasons = [getattr(c, "finish_reason", "unknown") for c in candidates]
             logger.error(
                 "Gemini response blocked | conversation_id=%s | finish_reasons=%s",
                 cid,
-                [c.finish_reason for c in response.candidates],
+                finish_reasons,
             )
             raise GeminiServiceError(
                 "The AI model could not generate a response for this question.",
                 detail=(
                     "Response may have been blocked by Gemini safety filters. "
-                    f"Finish reasons: {[c.finish_reason for c in response.candidates]}"
+                    f"Finish reasons: {finish_reasons}"
                 ),
             ) from exc
 

@@ -5,7 +5,10 @@ pydantic==2.9.2
 pydantic-settings==2.6.1
 
 # ── Google Gemini ─────────────────────────────────────────────────────────────
-google-generativeai==0.8.3
+# google-generativeai (legacy) has been replaced by google-genai (current SDK).
+# The new SDK uses genai.Client() + client.models.generate_content().
+# See: https://googleapis.github.io/python-genai/
+google-genai==2.14.0
 
 # ── Environment ───────────────────────────────────────────────────────────────
 python-dotenv==1.0.1

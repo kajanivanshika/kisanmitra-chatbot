@@ -87,8 +87,13 @@ class Settings(BaseSettings):
     )
 
     gemini_model: str = Field(
-        default="gemini-2.5-flash",
-        description="Gemini model identifier to use for text generation.",
+        default="gemini-2.5-flash-lite",
+        description=(
+            "Gemini model identifier for text generation. "
+            "Use 'gemini-2.5-flash-lite' (stable, all accounts) or "
+            "'gemini-2.5-flash' / 'gemini-3.5-flash' if your account supports them. "
+            "Override via the GEMINI_MODEL environment variable."
+        ),
     )
 
     gemini_max_output_tokens: int = Field(
